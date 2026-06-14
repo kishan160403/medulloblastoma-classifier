@@ -1,0 +1,4 @@
+# Everything in requirements.txt PLUS training-specific deps
+-r requirements.txt
+umap-learn==0.5.6
+kagglehub==0.2.9

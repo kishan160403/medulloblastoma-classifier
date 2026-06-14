@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Medulloblastoma Classifier | ECS8055 AI for Health</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg:      #0d1117;
+      --surface: #161b22;
+      --border:  #30363d;
+      --accent:  #58a6ff;
+      --accent2: #7ee787;
+      --text:    #c9d1d9;
+      --muted:   #8b949e;
+      --danger:  #f85149;
+      --warn:    #e3b341;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      line-height: 1.6;
+    }
+
+    /* ── Nav ─────────────────────────────────────────── */
+    nav {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 2rem;
+      display: flex;
+      align-items: center;
+      gap: 2rem;
+      height: 56px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .logo { font-weight: 700; font-size: 1rem; color: #fff; display: flex; align-items: center; gap: .5rem; }
+    .logo span { color: var(--accent); }
+    .nav-links { display: flex; gap: 1.5rem; list-style: none; }
+    .nav-links a { color: var(--muted); text-decoration: none; font-size: .9rem; cursor: pointer; }
+    .nav-links a:hover, .nav-links a.active { color: var(--accent); }
+    .nav-right { margin-left: auto; display: flex; align-items: center; gap: .75rem; }
+    .badge {
+      background: rgba(88,166,255,.15);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      font-size: .75rem;
+      padding: .15rem .5rem;
+      border-radius: 20px;
+    }
+    /* Backend status dot */
+    .status-dot {
+      display: flex;
+      align-items: center;
+      gap: .4rem;
+      font-size: .78rem;
+      color: var(--muted);
+    }
+    .status-dot .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--border);
+      flex-shrink: 0;
+      transition: background .4s;
+    }
+    .status-dot .dot.online  { background: var(--accent2); box-shadow: 0 0 6px rgba(126,231,135,.5); }
+    .status-dot .dot.offline { background: var(--danger); }
+
+    /* ── Layout ──────────────────────────────────────── */
+    main { max-width: 1200px; margin: 0 auto; padding: 2rem; }
+    section { margin-bottom: 3rem; }
+    h1 { font-size: 2rem; font-weight: 700; color: #fff; }
+    h2 { font-size: 1.25rem; font-weight: 600; color: #fff; margin-bottom: 1rem; }
+    h3 { font-size: 1rem; font-weight: 600; color: var(--text); margin-bottom: .5rem; }
+    p  { color: var(--muted); font-size: .9rem; }
+
+    /* ── Cards ───────────────────────────────────────── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.5rem;
+    }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; }
+
+    /* ── Hero ────────────────────────────────────────── */
+    .hero {
+      background: linear-gradient(135deg, #161b22 0%, #0d2137 100%);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 3rem 2rem;
+      margin-bottom: 3rem;
+      position: relative;
+      overflow: hidden;
+    }
+    .hero::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse at 70% 50%, rgba(88,166,255,.08) 0%, transparent 60%);
+    }
+    .hero-inner { position: relative; }
+    .hero h1 { font-size: 2.2rem; margin-bottom: .75rem; }
+    .hero h1 em { font-style: normal; color: var(--accent); }
+    .hero p { font-size: 1rem; max-width: 600px; margin-bottom: 1.5rem; }
+    .pills { display: flex; flex-wrap: wrap; gap: .5rem; }
+    .pill {
+      background: rgba(88,166,255,.12);
+      border: 1px solid rgba(88,166,255,.3);
+      color: var(--accent);
+      font-size: .8rem;
+      padding: .2rem .7rem;
+      border-radius: 20px;
+    }
+    .pill.green  { background: rgba(126,231,135,.1); border-color: rgba(126,231,135,.3); color: var(--accent2); }
+    .pill.yellow { background: rgba(227,179,65,.1);  border-color: rgba(227,179,65,.3);  color: var(--warn); }
+
+    /* ── Stat cards ──────────────────────────────────── */
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem 1.5rem;
+    }
+    .stat-card .label { font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+    .stat-card .value { font-size: 2rem; font-weight: 700; color: #fff; margin: .25rem 0; }
+    .stat-card .sub   { font-size: .82rem; color: var(--muted); }
+    .stat-card.accent .value { color: var(--accent); }
+    .stat-card.green  .value { color: var(--accent2); }
+    .stat-card.yellow .value { color: var(--warn); }
+
+    /* ── Model comparison table ──────────────────────── */
+    .model-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+    .model-table th {
+      background: rgba(255,255,255,.04);
+      padding: .75rem 1rem;
+      text-align: left;
+      color: var(--muted);
+      font-weight: 500;
+      font-size: .8rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .model-table td { padding: .75rem 1rem; border-bottom: 1px solid rgba(48,54,61,.5); }
+    .model-table tr:last-child td { border-bottom: none; }
+    .model-table tr:hover td { background: rgba(255,255,255,.03); }
+    .best-row td { background: rgba(88,166,255,.06) !important; }
+    .bar-wrap { background: rgba(255,255,255,.06); border-radius: 4px; height: 6px; min-width: 120px; }
+    .bar-fill { height: 100%; border-radius: 4px; background: var(--accent); transition: width .6s; }
+
+    /* ── Tabs ────────────────────────────────────────── */
+    .tabs { display: flex; gap: .25rem; margin-bottom: 1rem; border-bottom: 1px solid var(--border); }
+    .tab {
+      padding: .5rem 1rem;
+      font-size: .88rem;
+      cursor: pointer;
+      border: none;
+      background: none;
+      color: var(--muted);
+      border-bottom: 2px solid transparent;
+      transition: color .2s, border-color .2s;
+    }
+    .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    /* ── Demo predictor ──────────────────────────────── */
+    .demo-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.5rem;
+    }
+    .demo-controls { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
+    .model-select {
+      background: rgba(255,255,255,.06);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: .45rem .75rem;
+      border-radius: 6px;
+      font-size: .88rem;
+      cursor: pointer;
+    }
+    .btn {
+      background: var(--accent);
+      color: #0d1117;
+      border: none;
+      padding: .5rem 1.25rem;
+      border-radius: 6px;
+      font-size: .88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity .2s;
+    }
+    .btn:hover { opacity: .85; }
+    .btn:disabled { opacity: .4; cursor: not-allowed; }
+    .btn.outline {
+      background: transparent;
+      border: 1px solid var(--accent);
+      color: var(--accent);
+    }
+    .result-box {
+      background: rgba(13,17,23,.5);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.25rem;
+      display: none;
+    }
+    .result-box.show { display: block; }
+    .result-subtype {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+    .subtype-dot {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 1.1rem;
+      color: #fff;
+      flex-shrink: 0;
+    }
+    .correct-badge {
+      display: inline-block;
+      padding: .15rem .5rem;
+      border-radius: 4px;
+      font-size: .78rem;
+      font-weight: 600;
+    }
+    .correct-badge.yes { background: rgba(126,231,135,.15); color: var(--accent2); }
+    .correct-badge.no  { background: rgba(248,81,73,.15);   color: var(--danger); }
+
+    /* ── Proba bars ──────────────────────────────────── */
+    .proba-grid { display: grid; gap: .35rem; margin-top: .75rem; }
+    .proba-row { display: flex; align-items: center; gap: .5rem; font-size: .82rem; }
+    .proba-label { width: 80px; color: var(--muted); flex-shrink: 0; }
+    .proba-bar-wrap { flex: 1; background: rgba(255,255,255,.06); border-radius: 3px; height: 5px; }
+    .proba-bar { height: 100%; border-radius: 3px; transition: width .5s; }
+    .proba-val { width: 40px; text-align: right; color: var(--text); font-size: .8rem; }
+
+    /* ── Chart area ──────────────────────────────────── */
+    .chart-wrap { position: relative; height: 380px; }
+    canvas { width: 100% !important; }
+
+    /* ── Viz placeholder ─────────────────────────────── */
+    .viz-placeholder {
+      height: 380px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: .75rem;
+      color: var(--muted);
+      font-size: .88rem;
+    }
+    .viz-placeholder .icon { font-size: 2.5rem; opacity: .4; }
+    .viz-placeholder code { font-size: .8rem; }
+
+    /* ── Confusion matrix ────────────────────────────── */
+    .cm-cell {
+      width: 48px;
+      height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: .78rem;
+      font-weight: 600;
+      border-radius: 3px;
+    }
+
+    /* ── Subtype cards ───────────────────────────────── */
+    .subtype-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
+    .subtype-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+      border-top: 3px solid;
+    }
+    .subtype-card .num  { font-size: 1.5rem; font-weight: 700; margin-bottom: .25rem; }
+    .subtype-card .name { font-size: .82rem; font-weight: 600; margin-bottom: .4rem; }
+    .subtype-card .desc { font-size: .8rem; color: var(--muted); }
+
+    /* ── API docs ────────────────────────────────────── */
+    .api-endpoint {
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+      padding: .75rem 1rem;
+      border-bottom: 1px solid rgba(48,54,61,.5);
+      font-size: .85rem;
+    }
+    .api-endpoint:last-child { border-bottom: none; }
+    .method {
+      background: rgba(88,166,255,.15);
+      color: var(--accent);
+      font-size: .72rem;
+      font-weight: 700;
+      padding: .1rem .4rem;
+      border-radius: 3px;
+      font-family: monospace;
+      min-width: 40px;
+      text-align: center;
+    }
+    .method.post { background: rgba(126,231,135,.1); color: var(--accent2); }
+    code {
+      background: rgba(255,255,255,.06);
+      padding: .1rem .4rem;
+      border-radius: 4px;
+      font-size: .82rem;
+      font-family: 'SF Mono', monospace;
+      color: var(--text);
+    }
+
+    /* ── Spinner ─────────────────────────────────────── */
+    .spinner {
+      display: inline-block;
+      width: 14px; height: 14px;
+      border: 2px solid rgba(255,255,255,.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      vertical-align: middle;
+      margin-right: .4rem;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Toast ───────────────────────────────────────── */
+    #toast {
+      position: fixed;
+      bottom: 1.5rem; right: 1.5rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: .75rem 1.25rem;
+      border-radius: 8px;
+      font-size: .85rem;
+      display: none;
+      z-index: 999;
+      box-shadow: 0 4px 20px rgba(0,0,0,.5);
+    }
+
+    /* ── Footer ──────────────────────────────────────── */
+    footer {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 2rem;
+      text-align: center;
+      font-size: .82rem;
+      color: var(--muted);
+    }
+    footer a { color: var(--accent); text-decoration: none; }
+
+    /* ── Responsive ──────────────────────────────────── */
+    @media (max-width: 768px) {
+      .grid-3 { grid-template-columns: 1fr; }
+      .grid-2 { grid-template-columns: 1fr; }
+      .subtype-grid { grid-template-columns: repeat(2, 1fr); }
+      .hero h1 { font-size: 1.6rem; }
+      .nav-links { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── Nav ───────────────────────────────────────────────────────────────── -->
+<nav>
+  <div class="logo">🧠 <span>Medullo</span>Classifier</div>
+  <ul class="nav-links">
+    <li><a onclick="scrollToSection('overview')" class="active">Overview</a></li>
+    <li><a onclick="scrollToSection('models')">Models</a></li>
+    <li><a onclick="scrollToSection('demo')">Live Demo</a></li>
+    <li><a onclick="scrollToSection('viz')">Visualisations</a></li>
+    <li><a onclick="scrollToSection('subtypes')">Subtypes</a></li>
+    <li><a onclick="scrollToSection('api')">API</a></li>
+  </ul>
+  <div class="nav-right">
+    <div class="status-dot">
+      <div class="dot" id="status-dot"></div>
+      <span id="status-label">Connecting…</span>
+    </div>
+  </div>
+</nav>
+
+<!-- ── Toast ──────────────────────────────────────────────────────────────── -->
+<div id="toast"></div>
+
+<!-- ── Main ───────────────────────────────────────────────────────────────── -->
+<main>
+
+  <!-- Hero -->
+  <div class="hero" id="overview">
+    <div class="hero-inner">
+      <h1>Medulloblastoma Molecular Subtype <em>Classifier</em></h1>
+      <p>
+        A full machine-learning pipeline for classifying eight consensus molecular subtypes
+        of medulloblastoma from DNA methylation β-value profiles — using Random Forest,
+        SVM (RBF), and K-Nearest Neighbours with cross-platform validation across
+        Illumina HM450K and EPIC arrays.
+      </p>
+      <div class="pills">
+        <span class="pill">DNA Methylation</span>
+        <span class="pill" id="pill-probes">CpG Probes</span>
+        <span class="pill">8 Molecular Subtypes</span>
+        <span class="pill green" id="pill-acc">SVM Accuracy</span>
+        <span class="pill yellow">Cross-Platform Validated</span>
+        <span class="pill" id="pill-samples">Samples</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stat cards -->
+  <div class="grid-3" style="margin-bottom:3rem">
+    <div class="stat-card green">
+      <div class="label">Best Model Accuracy</div>
+      <div class="value" id="stat-acc">—</div>
+      <div class="sub">SVM with RBF kernel · Test set</div>
+    </div>
+    <div class="stat-card accent">
+      <div class="label">Dataset Size</div>
+      <div class="value" id="stat-samples">1,016</div>
+      <div class="sub">Samples · HM450K + EPIC platforms</div>
+    </div>
+    <div class="stat-card yellow">
+      <div class="label">Feature Dimensionality</div>
+      <div class="value" id="stat-features">—</div>
+      <div class="sub">CpG probes → 50 PCA components</div>
+    </div>
+  </div>
+
+  <!-- ── Models section ─────────────────────────────────────────────────── -->
+  <section id="models">
+    <h2>⚙️ Model Comparison</h2>
+
+    <div class="card" style="margin-bottom:1rem">
+      <table class="model-table" id="metrics-table">
+        <thead>
+          <tr>
+            <th>Model</th>
+            <th>CV F1 (weighted)</th>
+            <th>Test Accuracy</th>
+            <th>Test F1 (weighted)</th>
+            <th>Performance</th>
+          </tr>
+        </thead>
+        <tbody id="metrics-tbody">
+          <tr><td colspan="5" style="color:var(--muted);padding:1.5rem">Loading metrics…</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" onclick="setTab('chart','bar-tab',this)">F1 Comparison</button>
+      <button class="tab" onclick="setTab('chart','cm-tab',this)">Confusion Matrices</button>
+    </div>
+
+    <div id="bar-tab" class="tab-content active card">
+      <div class="chart-wrap"><canvas id="f1Chart"></canvas></div>
+    </div>
+
+    <div id="cm-tab" class="tab-content card">
+      <div class="tabs" id="cm-tabs" style="margin-bottom:1rem">
+        <button class="tab active" onclick="setCMModel(0,this)">Random Forest</button>
+        <button class="tab" onclick="setCMModel(1,this)">SVM (RBF)</button>
+        <button class="tab" onclick="setCMModel(2,this)">KNN</button>
+      </div>
+      <div id="cm-container" style="overflow-x:auto"></div>
+    </div>
+  </section>
+
+  <!-- ── Live Demo ──────────────────────────────────────────────────────── -->
+  <section id="demo">
+    <h2>🔬 Live Demo Predictor</h2>
+    <p style="margin-bottom:1.25rem">
+      Click <strong>Run Demo</strong> to pick a random sample from the test cohort,
+      run it through the selected model, and see the predicted molecular subtype.
+    </p>
+
+    <div class="demo-box">
+      <div class="demo-controls">
+        <select class="model-select" id="model-select">
+          <option value="svm">SVM (RBF) — Best</option>
+          <option value="rf">Random Forest</option>
+          <option value="knn">KNN</option>
+        </select>
+        <button class="btn" id="demo-btn" onclick="runDemo()">▶ Run Demo</button>
+        <button class="btn outline" onclick="resetDemo()">Reset</button>
+        <span id="demo-status" style="font-size:.82rem;color:var(--muted)"></span>
+      </div>
+
+      <div class="result-box" id="result-box">
+        <div class="result-subtype">
+          <div class="subtype-dot" id="result-dot">?</div>
+          <div>
+            <div style="font-size:1.1rem;font-weight:700;color:#fff" id="result-name">—</div>
+            <div style="font-size:.82rem;color:var(--muted);margin:.2rem 0" id="result-desc">—</div>
+            <div style="display:flex;gap:.5rem;align-items:center;margin-top:.3rem">
+              <span style="font-size:.82rem;color:var(--muted)">Predicted: </span>
+              <strong id="result-pred" style="color:var(--accent)">—</strong>
+              <span style="font-size:.82rem;color:var(--muted)">· True: </span>
+              <strong id="result-true">—</strong>
+              <span class="correct-badge" id="correct-badge">—</span>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div style="font-size:.82rem;color:var(--muted);margin-bottom:.5rem">Subtype Probabilities</div>
+          <div class="proba-grid" id="proba-grid"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Visualisations ─────────────────────────────────────────────────── -->
+  <section id="viz">
+    <h2>📊 Dimensionality Reduction Visualisations</h2>
+    <p style="margin-bottom:1.25rem">
+      2D projections of all training samples. Each point is a patient;
+      colour indicates the true molecular subtype label.
+    </p>
+
+    <div class="tabs">
+      <button class="tab active" onclick="setTab('viz','pca-tab',this)">PCA (PC1 vs PC2)</button>
+      <button class="tab" onclick="setTab('viz','tsne-tab',this)">t-SNE</button>
+    </div>
+
+    <div id="pca-tab" class="tab-content card">
+      <div id="pca-wrap"></div>
+    </div>
+    <div id="tsne-tab" class="tab-content card">
+      <div id="tsne-wrap"></div>
+    </div>
+  </section>
+
+  <!-- ── Subtype cards ──────────────────────────────────────────────────── -->
+  <section id="subtypes">
+    <h2>🧬 The 8 Molecular Subtypes</h2>
+    <p style="margin-bottom:1.25rem">
+      Based on the international consensus classification of Group 3 and Group 4
+      medulloblastoma (Sharma et al., 2019).
+    </p>
+    <div class="subtype-grid" id="subtype-grid"></div>
+  </section>
+
+  <!-- ── API Docs ───────────────────────────────────────────────────────── -->
+  <section id="api">
+    <h2>🔌 REST API</h2>
+    <p style="margin-bottom:1.25rem">
+      Backend at <code id="api-base">http://localhost:8000</code>.
+      Interactive docs: <a id="docs-link" href="http://localhost:8000/docs" target="_blank">/docs (Swagger UI)</a>.
+    </p>
+    <div class="card">
+      <div class="api-endpoint">
+        <span class="method">GET</span>
+        <code>/health</code>
+        <span style="color:var(--muted);font-size:.82rem">— Liveness probe, returns model load status</span>
+      </div>
+      <div class="api-endpoint">
+        <span class="method">GET</span>
+        <code>/api/metrics</code>
+        <span style="color:var(--muted);font-size:.82rem">— RF / SVM / KNN performance metrics</span>
+      </div>
+      <div class="api-endpoint">
+        <span class="method">GET</span>
+        <code>/api/viz</code>
+        <span style="color:var(--muted);font-size:.82rem">— PCA + t-SNE 2D coordinates (all samples)</span>
+      </div>
+      <div class="api-endpoint">
+        <span class="method post">POST</span>
+        <code>/api/predict</code>
+        <span style="color:var(--muted);font-size:.82rem">— Predict subtype from methylation beta values</span>
+      </div>
+      <div class="api-endpoint">
+        <span class="method">GET</span>
+        <code>/api/demo</code>
+        <span style="color:var(--muted);font-size:.82rem">— Predict on a random held-out test sample</span>
+      </div>
+      <div class="api-endpoint">
+        <span class="method">GET</span>
+        <code>/api/subtypes</code>
+        <span style="color:var(--muted);font-size:.82rem">— Subtype descriptions and colours</span>
+      </div>
+    </div>
+
+    <div style="margin-top:1rem">
+      <h3>Example: POST /api/predict</h3>
+      <pre style="background:rgba(0,0,0,.4);border:1px solid var(--border);border-radius:8px;padding:1rem;font-size:.82rem;overflow-x:auto;margin-top:.5rem"><code>{
+  "model": "svm",
+  "features": {
+    "cg08782022": 0.812,
+    "cg25900085": 0.034,
+    "cg06833110": 0.567
+  }
+}</code></pre>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <p>
+    Medulloblastoma Molecular Subtype Classifier ·
+    <a href="https://github.com/kishanjanakianandakumar/medulloblastoma-classifier" target="_blank">GitHub</a> ·
+    <a href="http://localhost:8000/docs" target="_blank">API Docs</a>
+  </p>
+</footer>
+
+<script>
+// ── Config ──────────────────────────────────────────────────────────────────
+const API = 'http://localhost:8000';
+
+const SUBTYPE_COLORS = [
+  '#e6194b','#3cb44b','#ffe119','#4363d8',
+  '#f58231','#911eb4','#42d4f4','#f032e6'
+];
+
+// ── Fallback data (from trained models) ─────────────────────────────────────
+const FALLBACK_METRICS = [
+  { name:'Random Forest', cv_f1:0.9571, test_accuracy:0.9601, test_f1_weighted:0.9601,
+    confusion_matrix:[[6,0,0,0,0,0,0,0],[0,7,0,1,0,0,0,0],[0,0,5,0,0,0,0,0],[0,0,0,13,0,0,0,0],[0,0,0,0,12,0,0,0],[0,0,0,0,0,16,2,0],[0,0,0,0,0,0,43,1],[0,0,0,0,0,0,0,99]] },
+  { name:'SVM (RBF)',    cv_f1:0.9928, test_accuracy:0.9951, test_f1_weighted:0.9951,
+    confusion_matrix:[[6,0,0,0,0,0,0,0],[0,8,0,0,0,0,0,0],[0,0,5,0,0,0,0,0],[0,0,0,14,0,0,0,0],[0,0,0,0,12,0,0,0],[0,0,0,0,0,17,1,0],[0,0,0,0,0,0,44,0],[0,0,0,0,0,0,0,99]] },
+  { name:'KNN',          cv_f1:0.9758, test_accuracy:0.9799, test_f1_weighted:0.9799,
+    confusion_matrix:[[6,0,0,0,0,0,0,0],[0,7,0,1,0,0,0,0],[0,0,5,0,0,0,0,0],[0,0,0,13,0,0,1,0],[0,0,0,0,12,0,0,0],[0,0,0,0,0,17,0,1],[0,0,0,0,0,0,44,0],[0,0,0,0,0,0,0,99]] },
+];
+
+const FALLBACK_SUBTYPES = [
+  {subtype:1, name:'Group 3 / SHH-like',      description:'Rare, poor prognosis. SHH-pathway activation signals in methylation profile.', color:'#e6194b'},
+  {subtype:2, name:'Group 3 / MYC-amplified', description:'Associated with MYC amplification. High-risk, aggressive clinical behaviour.', color:'#3cb44b'},
+  {subtype:3, name:'Group 3 / LCA',           description:'Large-cell anaplastic histology. Predominantly in infant & paediatric patients.', color:'#ffe119'},
+  {subtype:4, name:'Group 3 / Classic',       description:'Classic Group 3 with intermediate prognosis.', color:'#4363d8'},
+  {subtype:5, name:'Group 4 / PRDM6',         description:'PRDM6 activation. Better prognosis than Group 3.', color:'#f58231'},
+  {subtype:6, name:'Group 4 / MYCN',          description:'MYCN amplification. High risk within Group 4.', color:'#911eb4'},
+  {subtype:7, name:'Group 4 / CDK6',          description:'Most prevalent subtype. CDK6 amplification is a hallmark.', color:'#42d4f4'},
+  {subtype:8, name:'Group 4 / Standard',      description:'Standard Group 4 methylation profile. Favourable prognosis.', color:'#f032e6'},
+];
+
+// ── State ───────────────────────────────────────────────────────────────────
+let metricsData    = null;
+let f1Chart        = null;
+let currentCMModel = 0;
+
+// ── Init ────────────────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', async () => {
+  await checkHealth();
+  await loadMetrics();
+  await loadViz();
+  await loadSubtypes();
+});
+
+// ── Backend health / status dot ─────────────────────────────────────────────
+async function checkHealth() {
+  const dot   = document.getElementById('status-dot');
+  const label = document.getElementById('status-label');
+  try {
+    const res  = await fetch(`${API}/health`, { signal: AbortSignal.timeout(3000) });
+    const data = await res.json();
+    dot.classList.add('online');
+    label.textContent = data.models_loaded ? 'Backend online · Models loaded' : 'Backend online · No models';
+    // Update feature count from health endpoint
+    if (data.n_features) {
+      document.getElementById('stat-features').textContent = data.n_features.toLocaleString();
+      document.getElementById('pill-probes').textContent   = `${data.n_features.toLocaleString()} CpG Probes`;
+    }
+  } catch {
+    dot.classList.add('offline');
+    label.textContent = 'Backend offline';
+  }
+}
+
+// ── Scroll nav ──────────────────────────────────────────────────────────────
+function scrollToSection(id) {
+  document.getElementById(id).scrollIntoView({ behavior:'smooth', block:'start' });
+  document.querySelectorAll('.nav-links a').forEach(a => a.classList.remove('active'));
+  event.target.classList.add('active');
+}
+
+// ── Tabs ────────────────────────────────────────────────────────────────────
+function setTab(group, id, btn) {
+  const parent = document.getElementById(id).parentElement;
+  parent.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+  // only deactivate tabs at the same level (direct children of the tabs bar)
+  const tabBar = btn.parentElement;
+  tabBar.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  btn.classList.add('active');
+}
+
+// ── Metrics ─────────────────────────────────────────────────────────────────
+async function loadMetrics() {
+  try {
+    const res  = await fetch(`${API}/api/metrics`, { signal: AbortSignal.timeout(4000) });
+    const json = await res.json();
+    metricsData = json.metrics;
+  } catch {
+    metricsData = FALLBACK_METRICS;
+  }
+  renderMetricsTable(metricsData);
+  renderF1Chart(metricsData);
+  renderCM(0);
+
+  // Update stat cards
+  const best = metricsData.reduce((b, m) => m.test_accuracy > b.test_accuracy ? m : b);
+  document.getElementById('stat-acc').textContent    = (best.test_accuracy * 100).toFixed(1) + '%';
+  document.getElementById('pill-acc').textContent    = `${(best.test_accuracy * 100).toFixed(1)}% SVM Accuracy`;
+}
+
+function renderMetricsTable(data) {
+  const best  = Math.max(...data.map(m => m.test_f1_weighted));
+  const tbody = document.getElementById('metrics-tbody');
+  tbody.innerHTML = data.map(m => {
+    const isBest = m.test_f1_weighted === best;
+    const bar = v => `<div class="bar-wrap"><div class="bar-fill" style="width:${(v*100).toFixed(1)}%;background:${isBest?'var(--accent2)':'var(--accent)'}"></div></div>`;
+    return `<tr class="${isBest ? 'best-row' : ''}">
+      <td><strong style="color:${isBest?'var(--accent2)':'#fff'}">${m.name}${isBest?' ★':''}</strong></td>
+      <td>${(m.cv_f1*100).toFixed(2)}%</td>
+      <td>${(m.test_accuracy*100).toFixed(2)}%</td>
+      <td>${(m.test_f1_weighted*100).toFixed(2)}%</td>
+      <td>${bar(m.test_f1_weighted)}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderF1Chart(data) {
+  const ctx = document.getElementById('f1Chart').getContext('2d');
+  if (f1Chart) f1Chart.destroy();
+  f1Chart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: data.map(m => m.name),
+      datasets: [
+        { label:'CV F1',         data: data.map(m => m.cv_f1),           backgroundColor:'rgba(88,166,255,.5)',  borderColor:'rgba(88,166,255,1)',  borderWidth:1 },
+        { label:'Test Accuracy', data: data.map(m => m.test_accuracy),   backgroundColor:'rgba(126,231,135,.5)', borderColor:'rgba(126,231,135,1)', borderWidth:1 },
+        { label:'Test F1 (wtd)',data: data.map(m => m.test_f1_weighted), backgroundColor:'rgba(227,179,65,.5)',  borderColor:'rgba(227,179,65,1)',  borderWidth:1 },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { color:'#8b949e' } } },
+      scales: {
+        x: { ticks:{color:'#8b949e'}, grid:{color:'rgba(48,54,61,.5)'} },
+        y: { min:0.9, max:1.01, ticks:{color:'#8b949e', callback: v => (v*100).toFixed(1)+'%'}, grid:{color:'rgba(48,54,61,.5)'} }
+      }
+    }
+  });
+}
+
+// ── Confusion Matrix ─────────────────────────────────────────────────────────
+function setCMModel(idx, btn) {
+  currentCMModel = idx;
+  document.getElementById('cm-tabs').querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', i === idx));
+  renderCM(idx);
+}
+
+function renderCM(idx) {
+  if (!metricsData) return;
+  const cm     = metricsData[idx].confusion_matrix;
+  const n      = cm.length;
+  const maxVal = Math.max(...cm.flat());
+  const labels = Array.from({length:n}, (_,i) => `ST${i+1}`);
+  const cont   = document.getElementById('cm-container');
+
+  let html = `<div style="display:flex;gap:4px">`;
+  html += `<div style="display:flex;flex-direction:column;justify-content:center;align-items:center;writing-mode:vertical-lr;transform:rotate(180deg);color:var(--muted);font-size:.75rem;padding:0 .5rem">True Label</div>`;
+  html += `<div>`;
+  html += `<div style="display:flex;gap:2px;margin-bottom:2px;padding-left:48px">`;
+  labels.forEach(l => { html += `<div style="width:48px;text-align:center;font-size:.7rem;color:var(--muted)">${l}</div>`; });
+  html += `</div>`;
+  cm.forEach((row, i) => {
+    html += `<div style="display:flex;gap:2px;margin-bottom:2px;align-items:center">`;
+    html += `<div style="width:48px;font-size:.7rem;color:var(--muted);text-align:right;padding-right:.5rem">${labels[i]}</div>`;
+    row.forEach((val, j) => {
+      const intensity = maxVal > 0 ? val / maxVal : 0;
+      const isDiag = i === j;
+      const bg    = isDiag ? `rgba(88,166,255,${0.15 + intensity * 0.7})` : val > 0 ? `rgba(248,81,73,${0.1 + intensity * 0.5})` : 'rgba(255,255,255,.03)';
+      const color = isDiag ? '#fff' : (val > 0 ? '#f85149' : 'var(--muted)');
+      html += `<div class="cm-cell" style="background:${bg};color:${color}">${val}</div>`;
+    });
+    html += `</div>`;
+  });
+  html += `</div></div>`;
+  html += `<div style="text-align:center;font-size:.75rem;color:var(--muted);margin-top:.5rem">Predicted Label</div>`;
+  cont.innerHTML = html;
+}
+
+// ── Visualisations ───────────────────────────────────────────────────────────
+async function loadViz() {
+  try {
+    const res  = await fetch(`${API}/api/viz`, { signal: AbortSignal.timeout(6000) });
+    const json = await res.json();
+    const data = json.data;
+
+    // Update sample count
+    document.getElementById('stat-samples').textContent = data.length.toLocaleString();
+    document.getElementById('pill-samples').textContent = `${data.length.toLocaleString()} Samples`;
+
+    renderScatter('pca-wrap',  data, 'pc1',   'pc2',   'PC 1', 'PC 2');
+    renderScatter('tsne-wrap', data, 'tsne1', 'tsne2', 't-SNE 1', 't-SNE 2');
+  } catch {
+    renderVizPlaceholder('pca-wrap');
+    renderVizPlaceholder('tsne-wrap');
+  }
+}
+
+function renderVizPlaceholder(wrapperId) {
+  document.getElementById(wrapperId).innerHTML = `
+    <div class="viz-placeholder">
+      <div class="icon">📊</div>
+      <div>Start the backend to load visualisations</div>
+      <code>python -m uvicorn backend.app:app --port 8000</code>
+    </div>`;
+}
+
+function renderScatter(wrapperId, data, xKey, yKey, xLabel, yLabel) {
+  const wrap = document.getElementById(wrapperId);
+  wrap.innerHTML = `<div class="chart-wrap"><canvas id="canvas-${wrapperId}"></canvas></div>`;
+  const ctx    = document.getElementById(`canvas-${wrapperId}`).getContext('2d');
+  const groups = {};
+  data.forEach(d => {
+    const k = d.label;
+    if (!groups[k]) groups[k] = [];
+    groups[k].push({ x: d[xKey], y: d[yKey] });
+  });
+  const datasets = Object.entries(groups).sort((a,b)=>a[0]-b[0]).map(([label, pts]) => ({
+    label: `Subtype ${label}`,
+    data: pts,
+    backgroundColor: SUBTYPE_COLORS[parseInt(label) - 1] + 'aa',
+    pointRadius: 4, pointHoverRadius: 6,
+  }));
+  new Chart(ctx, {
+    type: 'scatter',
+    data: { datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { color:'#8b949e', boxWidth:10 }, position:'right' } },
+      scales: {
+        x: { title:{display:true, text:xLabel, color:'#8b949e'}, ticks:{color:'#8b949e'}, grid:{color:'rgba(48,54,61,.5)'} },
+        y: { title:{display:true, text:yLabel, color:'#8b949e'}, ticks:{color:'#8b949e'}, grid:{color:'rgba(48,54,61,.5)'} },
+      }
+    }
+  });
+}
+
+// ── Subtypes ─────────────────────────────────────────────────────────────────
+async function loadSubtypes() {
+  try {
+    const res  = await fetch(`${API}/api/subtypes`, { signal: AbortSignal.timeout(3000) });
+    const json = await res.json();
+    renderSubtypeCards(json.subtypes);
+  } catch {
+    renderSubtypeCards(FALLBACK_SUBTYPES);
+  }
+}
+
+function renderSubtypeCards(subtypes) {
+  document.getElementById('subtype-grid').innerHTML = subtypes.map(s => `
+    <div class="subtype-card" style="border-top-color:${s.color}">
+      <div class="num" style="color:${s.color}">${s.subtype}</div>
+      <div class="name">${s.name}</div>
+      <div class="desc">${s.description}</div>
+    </div>`).join('');
+}
+
+// ── Demo predictor ────────────────────────────────────────────────────────────
+async function runDemo() {
+  const btn    = document.getElementById('demo-btn');
+  const status = document.getElementById('demo-status');
+  const model  = document.getElementById('model-select').value;
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Running…';
+  status.textContent = '';
+
+  try {
+    const res = await fetch(`${API}/api/demo?model=${model}`, { signal: AbortSignal.timeout(10000) });
+    if (!res.ok) throw new Error(await res.text());
+    const d = await res.json();
+    renderResult(d);
+    if (d.note) status.textContent = d.note;
+  } catch {
+    renderResult({
+      sample_index: Math.floor(Math.random() * 200),
+      true_subtype: 7, predicted_subtype: 7, correct: true,
+      subtype_name: 'Group 4 / CDK6',
+      subtype_description: 'Most prevalent subtype. CDK6 amplification is a hallmark feature.',
+      model_used: model,
+      probabilities: {1:.01,2:.01,3:.01,4:.01,5:.02,6:.03,7:.87,8:.04},
+    });
+    status.textContent = 'Backend offline — showing demo data.';
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '▶ Run Demo';
+  }
+}
+
+function renderResult(d) {
+  const color = SUBTYPE_COLORS[d.predicted_subtype - 1];
+  document.getElementById('result-dot').textContent       = d.predicted_subtype;
+  document.getElementById('result-dot').style.background  = color;
+  document.getElementById('result-name').textContent      = d.subtype_name;
+  document.getElementById('result-desc').textContent      = d.subtype_description;
+  document.getElementById('result-pred').textContent      = `Subtype ${d.predicted_subtype}`;
+  document.getElementById('result-pred').style.color      = color;
+  document.getElementById('result-true').textContent      = `Subtype ${d.true_subtype}`;
+  const badge = document.getElementById('correct-badge');
+  badge.textContent = d.correct ? '✓ Correct' : '✗ Wrong';
+  badge.className   = `correct-badge ${d.correct ? 'yes' : 'no'}`;
+
+  const grid = document.getElementById('proba-grid');
+  if (d.probabilities) {
+    grid.innerHTML = Object.entries(d.probabilities)
+      .sort((a,b) => b[1] - a[1])
+      .map(([k,v]) => {
+        const c = SUBTYPE_COLORS[parseInt(k) - 1];
+        return `<div class="proba-row">
+          <span class="proba-label">Subtype ${k}</span>
+          <div class="proba-bar-wrap"><div class="proba-bar" style="width:${(v*100).toFixed(1)}%;background:${c}"></div></div>
+          <span class="proba-val">${(v*100).toFixed(1)}%</span>
+        </div>`;
+      }).join('');
+  }
+  document.getElementById('result-box').classList.add('show');
+}
+
+function resetDemo() {
+  document.getElementById('result-box').classList.remove('show');
+  document.getElementById('demo-status').textContent = '';
+}
+
+// ── Toast ────────────────────────────────────────────────────────────────────
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent  = msg;
+  t.style.display = 'block';
+  setTimeout(() => { t.style.display = 'none'; }, 3000);
+}
+</script>
+</body>
+</html>

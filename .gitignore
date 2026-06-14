@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.env
+.venv/
+venv/
+
+# Models (large binary files — regenerate with train.py)
+backend/models/*.joblib
+
+# Data (large — store on Kaggle / GEO, not in repo)
+data/*.csv
+data/*.gz
+
+# Jupyter checkpoints
+.ipynb_checkpoints/
+notebooks/.ipynb_checkpoints/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Docker
+.dockerenv
