@@ -12,6 +12,10 @@ backend/models/*.joblib
 # Data (large — store on Kaggle / GEO, not in repo)
 data/*.csv
 data/*.gz
+data/processed/
+
+# Backup files
+*.bak
 
 # Jupyter checkpoints
 .ipynb_checkpoints/
